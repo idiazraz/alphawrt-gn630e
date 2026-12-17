@@ -23,3 +23,6 @@ How this file is kept:
 ### Known issues
 - No Wi-Fi and no phone port support.
 - An image built from this repo has not been flashed yet (see the status note in the README).
+
+### Changed
+- **On TIME, the box now tells the fibre network it is TIME's Huawei HG8145X6, not this router's own model.** Choosing TIME in Quick Setup fills in the Huawei model details (equipment ID, hardware and software versions) that a TIME-supplied unit sends. You can still pick another model on the Fibre identity step. TR-069 also stops sending this router's own make and model while it stands in for another brand's box; it stays off there until that model's TR-069 identity is known.
