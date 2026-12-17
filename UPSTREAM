@@ -1,0 +1,6 @@
+# The AlphaWRT tree this build uses, pinned to one commit.
+# build.sh clones it from ALPHAWRT_LOCAL when that checkout has the commit,
+# else from ALPHAWRT_URL. Bump ALPHAWRT_REF to take AlphaWRT fixes.
+ALPHAWRT_URL=https://github.com/idiazraz/gn630v-alphawrt.git
+ALPHAWRT_LOCAL=${ALPHAWRT_LOCAL:-}
+ALPHAWRT_REF=7c5155e2f48b27352e7237d3ba87074343e5784b

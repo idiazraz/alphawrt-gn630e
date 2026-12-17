@@ -1,0 +1,470 @@
+From 16083b89208486aa5c63532656777e2e24d85de0 Mon Sep 17 00:00:00 2001
+From: AlphaWRT <build@alphawrt.invalid>
+Date: Thu, 10 Dec 2026 14:20:11 +0800
+Subject: [PATCH] airoha: en7523: add Skyworth GN630E
+
+Single 2.5GbE port (MaxLinear GPY211 on the PCIe0 serdes, HSGMII), GPON
+with EN7571 optics, dual-bank flash laid out like the GN630V. Installs
+through the stock web upgrade (HDR2 model EN7523,GN630E).
+
+The GN630V image check now refuses GN630E images: both models start with
+EN7523,GN630.
+---
+ .../airoha/dts/en7523-skyworth_gn630e.dts     | 292 ++++++++++++++++++
+ .../en7523/base-files/etc/board.d/02_network  |   4 +
+ .../en7523/base-files/etc/init.d/gn630v-irq   |   5 +-
+ .../base-files/lib/preinit/79_alphawrt_ubi    |   5 +-
+ .../en7523/base-files/lib/upgrade/platform.sh |  16 +
+ .../usr/libexec/platform/packet-steering.sh   |   5 +-
+ target/linux/airoha/image/en7523.mk           |  30 ++
+ 7 files changed, 354 insertions(+), 3 deletions(-)
+ create mode 100644 target/linux/airoha/dts/en7523-skyworth_gn630e.dts
+
+diff --git a/target/linux/airoha/dts/en7523-skyworth_gn630e.dts b/target/linux/airoha/dts/en7523-skyworth_gn630e.dts
+new file mode 100644
+index 0000000000..6f78e3b63b
+--- /dev/null
++++ b/target/linux/airoha/dts/en7523-skyworth_gn630e.dts
+@@ -0,0 +1,293 @@
++// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
++/dts-v1/;
++
++/*
++ * Skyworth GN630E: GPON ONT with a single 2.5GbE port.
++ * Airoha EN7523 family SoC, MaxLinear GPY211 2.5G PHY on the PCIe0 serdes
++ * (HSGMII), EN7571 GPON optics. Same flash map as the GN630V minus "teapot"
++ * (stock: 32m[tclinux],32m[tclinux_slave],8m[config],32m[ubifs]).
++ *
++ * Facts from the stock firmware (no UART log yet):
++ *  - GPY211 at MDIO address 1, reset on GPIO27 (low 5 ms, then high).
++ *  - Before PHY access stock sets 0x1fa20218 = 0x2001: bit 13 is the
++ *    SGMII/MDIO pin mode ("mdio" pinmux function), bit 0 the PON mode.
++ * LEDs and buttons are not described: their GPIOs are unknown and a wrong
++ * one could touch the PHY reset or fake a reset-button press.
++ */
++/memreserve/ 0x80000000 0x200000;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/leds/common.h>
++#include "en7523.dtsi"
++
++/ {
++	model = "Skyworth GN630E";
++	compatible = "skyworth,gn630e", "airoha,en7523";
++
++	aliases {
++		serial0 = &uart1;
++	};
++
++	chosen {
++		bootargs = "console=ttyS0,115200 earlycon";
++		/* root= comes from the vendor U-Boot: /dev/mtdblock3 when it boots
++		 * bank A, /dev/mtdblock6 for bank B (see the partition order) */
++		bootargs-append = " rootfstype=squashfs";
++		stdout-path = "serial0:115200n8";
++		linux,usable-memory-range = <0x80200000 0x1fe00000>;
++	};
++
++	memory@80000000 {
++		device_type = "memory";
++		reg = <0x80000000 0x20000000>;
++	};
++};
++
++&spi0 {
++	flash@0 {
++		compatible = "spi-nand";
++		reg = <0>;
++		spi-max-frequency = <50000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			/*
++			 * Dual image, as on the GN630V: the U-Boot bootflag (ASCII
++			 * '0'/'1' at 0x6fc0000) selects bank A (0xc0000) or bank B
++			 * (0x20c0000), 32 MiB each. Each bank:
++			 *   +0      HDR2 header + FIT, 6 MiB
++			 *   +6 MiB  squashfs root, 16 MiB
++			 *   +22 MiB UBI overlay (rootfs_data), 10 MiB
++			 * The order is fixed: U-Boot passes root=/dev/mtdblock3 (A)
++			 * or /dev/mtdblock6 (B).
++			 */
++			partition@0 {
++				label = "bootloader";
++				reg = <0x00000000 0x00080000>;
++				read-only;
++
++				nvmem-layout {
++					compatible = "fixed-layout";
++					#address-cells = <1>;
++					#size-cells = <1>;
++
++					/* "ethaddr=" value in the U-Boot env (0x7c000);
++					 * GN630E offset, read from the unit */
++					macaddr_uboot: macaddr@7c32e {
++						compatible = "mac-base";
++						reg = <0x7c32e 0x11>;
++						#nvmem-cell-cells = <1>;
++					};
++				};
++			};
++
++			partition@80000 {
++				label = "romfile";
++				reg = <0x00080000 0x00040000>;
++				read-only;
++			};
++
++			/* bank A (stock "tclinux") */
++			partition@c0000 {
++				label = "kernel";
++				reg = <0x000c0000 0x00600000>;
++			};
++
++			partition@6c0000 {
++				label = "alphawrt_rootfs";	/* mtd3 */
++				reg = <0x006c0000 0x01000000>;
++			};
++
++			partition@16c0000 {
++				label = "alphawrt_data";
++				reg = <0x016c0000 0x00a00000>;
++			};
++
++			/* bank B (stock "tclinux_slave") */
++			partition@20c0000 {
++				label = "kernel_b";
++				reg = <0x020c0000 0x00600000>;
++			};
++
++			partition@26c0000 {
++				label = "alphawrt_rootfs_b";	/* mtd6 */
++				reg = <0x026c0000 0x01000000>;
++			};
++
++			partition@36c0000 {
++				label = "alphawrt_data_b";
++				reg = <0x036c0000 0x00a00000>;
++			};
++
++			partition@40c0000 {
++				label = "config";
++				reg = <0x040c0000 0x00800000>;
++				read-only;
++			};
++
++			partition@48c0000 {
++				label = "ubifs";
++				reg = <0x048c0000 0x02000000>;
++				read-only;
++			};
++
++			/* 128 MiB flash: the GN630V layout moved down by 0x7000000.
++			 * U-Boot "bootflag swap" writes 0x6fc0000 on this unit
++			 * (reservearea + 0x200000, as stock libxpon) */
++			partition@6dc0000 {
++				label = "reservearea";
++				reg = <0x06dc0000 0x00200000>;
++				read-only;
++
++				nvmem-layout {
++					compatible = "fixed-layout";
++					#address-cells = <1>;
++					#size-cells = <1>;
++
++					/* EN7571 laser calibration (BOB): magic 0x07050701
++					 * at +0x94 (checked on the GN630E) */
++					en7571_bob: bob@140477 {
++						reg = <0x140477 0x200>;
++					};
++				};
++			};
++
++			partition@6fc0000 {
++				label = "bootflag";
++				reg = <0x06fc0000 0x00020000>;
++			};
++
++			partition@6fe0000 {
++				label = "reservearea_tail";
++				reg = <0x06fe0000 0x00020000>;
++				read-only;
++			};
++		};
++	};
++};
++
++/* PCIe0's serdes carries the 2.5G port; Wi-Fi is not described yet */
++&pcie0 {
++	status = "disabled";
++};
++
++&pcie1 {
++	status = "disabled";
++};
++
++&i2c0 {
++	status = "okay";
++
++	en7571: lddla@70 {
++		compatible = "airoha,en7571";
++		reg = <0x70>;
++
++		nvmem-cells = <&en7571_bob>;
++		nvmem-cell-names = "calibration";
++
++		#optical-frontend-cells = <0>;
++	};
++};
++
++&xpon_phy {
++	status = "okay";
++};
++
++&xpon {
++	status = "okay";
++	omci-vendor-id = "SKYW";
++
++	optical-frontends = <&en7571>;
++	optical-frontend-names = "pon";
++
++	nvmem-cells = <&macaddr_uboot 1>;
++	nvmem-cell-names = "mac-address";
++
++	openwrt,netdev-name = "pon0";
++};
++
++&eth {
++	status = "okay";
++};
++
++/* switch CPU port: the conduit for the internal switch, which also owns the
++ * MDIO bus the GPY211 hangs on */
++&gdm1 {
++	status = "okay";
++
++	/* base + 0 is the 2.5G port's (lan1); keep this one apart */
++	nvmem-cells = <&macaddr_uboot 2>;
++	nvmem-cell-names = "mac-address";
++};
++
++&pinctrl {
++	/* the dtsi's mdio_pins also drives gpio9 high, which is board
++	 * specific: only take the pin mode here */
++	gn630e_mdio_pins: gn630e-mdio-pins {
++		mux {
++			function = "mdio";
++			groups = "mdio";
++		};
++	};
++};
++
++&switch {
++	status = "okay";
++
++	pinctrl-names = "default";
++	pinctrl-0 = <&gn630e_mdio_pins>;
++};
++
++/* the internal GbE ports have no jack on this board; one is kept so the
++ * switch sets up like on the known-good boards. Not bridged. */
++&gsw_port1 {
++	label = "swp1";
++	status = "okay";
++};
++
++&gsw_phy1 {
++	status = "okay";
++
++	/* no LED pins: GPIO7/22 may be wired elsewhere here */
++	/delete-property/ pinctrl-names;
++	/delete-property/ pinctrl-0;
++};
++
++&mdio {
++	gpy211: ethernet-phy@1 {
++		reg = <1>;
++
++		reset-gpios = <&pinctrl 27 GPIO_ACTIVE_LOW>;
++		reset-assert-us = <10000>;
++		reset-deassert-us = <20000>;
++	};
++};
++
++&pcie_pcs {
++	status = "okay";
++};
++
++/* the 2.5G jack. Named lan1 so the AlphaWRT bridge/setup code finds it.
++ * The GPY211 moves between 2500base-x (2.5G) and sgmii (10M-1G). */
++&gdm3_pcie0 {
++	status = "okay";
++
++	nvmem-cells = <&macaddr_uboot 0>;
++	nvmem-cell-names = "mac-address";
++
++	openwrt,netdev-name = "lan1";
++
++	phy-mode = "2500base-x";
++	phy-handle = <&gpy211>;
++};
++
++&npu {
++	status = "okay";
++
++	firmware-names = "rv32", "data";
++	firmware-name = "airoha/en7523_kite_npu_rv32.bin",
++			"airoha/en7523_kite_npu_data.bin";
++};
+diff --git a/target/linux/airoha/en7523/base-files/etc/board.d/02_network b/target/linux/airoha/en7523/base-files/etc/board.d/02_network
+index 47319a32fd..8609bdffca 100644
+--- a/target/linux/airoha/en7523/base-files/etc/board.d/02_network
++++ b/target/linux/airoha/en7523/base-files/etc/board.d/02_network
+@@ -26,6 +26,10 @@ setup_interfaces()
+   genexis,rodimus_r1)
+     ucidef_set_interface_lan "lan1"
+     ;;
++  skyworth,gn630e)
++    ucidef_set_interface_lan "lan1"
++    ucidef_set_interface_wan "pon0" "dhcp"
++    ;;
+   genexis,e650)
+     ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan"
+     ;;
+diff --git a/target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq b/target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq
+index a4cbdbb808..64cfb046c6 100755
+--- a/target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq
++++ b/target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq
+@@ -8,7 +8,10 @@ START=99
+ start() {
+ 	local irq
+ 
+-	[ "$(board_name)" = "skyworth,gn630v" ] || return 0
++	case "$(board_name)" in
++	skyworth,gn630e|skyworth,gn630v) ;;
++	*) return 0 ;;
++	esac
+ 	irq=$(awk '$NF == "airoha_eth.4" { sub(":", "", $1); print $1 }' /proc/interrupts)
+ 	[ -n "$irq" ] && echo 2 > /proc/irq/$irq/smp_affinity
+ }
+diff --git a/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi b/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
+index 1aacb8bce3..a2fe4ecb03 100644
+--- a/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
++++ b/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
+@@ -5,7 +5,10 @@
+ alphawrt_preinit_ubi() {
+ 	local bank data
+ 
+-	[ "$(board_name)" = "skyworth,gn630v" ] || return 0
++	case "$(board_name)" in
++	skyworth,gn630e|skyworth,gn630v) ;;
++	*) return 0 ;;
++	esac
+ 	. /lib/upgrade/alphawrt.sh
+ 
+ 	bank=$(alphawrt_bank) || return 0
+diff --git a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
+index a668ee31de..7ebcb54dc4 100644
+--- a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
++++ b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
+@@ -77,6 +77,17 @@ gn630v_check_image() {
+ 		echo "Not an HDR2 (tclinux) image"; return 1; }
+ 	[ "$(dd if="$1" bs=1 skip=92 count=12 2>/dev/null)" = "EN7523,GN630" ] || {
+ 		echo "HDR2 model is not EN7523,GN630"; return 1; }
++	# "EN7523,GN630E" starts the same: that is the GN630E's image
++	[ "$(dd if="$1" bs=1 skip=104 count=1 2>/dev/null)" != "E" ] || {
++		echo "HDR2 model is EN7523,GN630E, not this board's"; return 1; }
++}
++
++# Skyworth GN630E: the GN630V bank layout, its own HDR2 model
++gn630e_check_image() {
++	[ "$(dd if="$1" bs=4 count=1 2>/dev/null)" = "HDR2" ] || {
++		echo "Not an HDR2 (tclinux) image"; return 1; }
++	[ "$(dd if="$1" bs=1 skip=92 count=13 2>/dev/null)" = "EN7523,GN630E" ] || {
++		echo "HDR2 model is not EN7523,GN630E"; return 1; }
+ }
+ 
+ gn630v_do_upgrade() {
+@@ -108,6 +119,7 @@ platform_do_upgrade() {
+   local board=$(board_name)
+ 
+   case "$board" in
++  skyworth,gn630e |\
+   skyworth,gn630v)
+     gn630v_do_upgrade "$1"
+     ;;
+@@ -140,6 +152,10 @@ platform_check_image() {
+   [ "$#" -gt 1 ] && return 1
+ 
+   case "$board" in
++  skyworth,gn630e)
++    gn630e_check_image "$1"
++    return $?
++    ;;
+   skyworth,gn630v)
+     gn630v_check_image "$1"
+     return $?
+diff --git a/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh b/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh
+index 2d4469c0a8..f424f85a73 100755
+--- a/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh
++++ b/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh
+@@ -9,9 +9,13 @@
+ 
+ [ "$1" = 1 ] || exit 0
+ . /lib/functions.sh
+-[ "$(board_name)" = "skyworth,gn630v" ] || exit 0
++case "$(board_name)" in
++skyworth,gn630e) lan=lan1 ;;	# its one port is a GDM of its own, not on eth0
++skyworth,gn630v) lan=eth0 ;;
++*) exit 0 ;;
++esac
+ 
+-for q in /sys/class/net/eth0/queues/rx-*/rps_cpus; do
++for q in /sys/class/net/$lan/queues/rx-*/rps_cpus; do
+ 	[ -e "$q" ] && echo 2 > "$q"
+ done
+ exit 0
+diff --git a/target/linux/airoha/image/en7523.mk b/target/linux/airoha/image/en7523.mk
+index bf0c05bab9..876d8bf86e 100644
+--- a/target/linux/airoha/image/en7523.mk
++++ b/target/linux/airoha/image/en7523.mk
+@@ -201,3 +201,33 @@ define Device/skyworth_gn630v
+ 	append-metadata
+ endef
+ TARGET_DEVICES += skyworth_gn630v
++
++# Skyworth GN630E: same bank layout and stock web upgrade as the GN630V. The
++# stock firmware's HDR2 model is "EN7523,GN630E".
++define Build/gn630e-trx
++	PAD_ROOTFS_OFFSET_TO=$$((6 * 1024 * 1024)) ./tclinux-trx.sh \
++		--kernel $@ --rootfs $(IMAGE_ROOTFS) --endian le \
++		--version $(VERSION_DIST)-$(REVISION) --model EN7523,GN630E \
++		--customer-version AlphaWRT --loadaddr 0x0 > $@.new
++	mv $@.new $@
++endef
++
++define Device/skyworth_gn630e
++  DEVICE_VENDOR := Skyworth
++  DEVICE_MODEL := GN630E
++  DEVICE_DTS := en7523-skyworth_gn630e
++  # single 2.5G port (MaxLinear GPY211); Wi-Fi not supported yet
++  DEVICE_PACKAGES := kmod-phy-maxlinear ubi-utils \
++	airoha-en7523-kite-npu-firmware
++  KERNEL_NAME := Image
++  KERNEL := kernel-bin | lzma | \
++	gn630v-fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
++  KERNEL_INITRAMFS := kernel-bin | lzma | \
++	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
++  IMAGE_SIZE := 22528k
++  IMAGES := tclinux-factory.bin sysupgrade.bin
++  IMAGE/tclinux-factory.bin := append-kernel | gn630e-trx | check-size
++  IMAGE/sysupgrade.bin := append-kernel | gn630e-trx | check-size | \
++	append-metadata
++endef
++TARGET_DEVICES += skyworth_gn630e
+-- 
+2.54.0 (Apple Git-157)
+

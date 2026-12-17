@@ -1,0 +1,25 @@
+From e6234759c65cf74500c060020f8bd6e3ce91003c Mon Sep 17 00:00:00 2001
+From: AlphaWRT <build@alphawrt.invalid>
+Date: Thu, 17 Dec 2026 12:43:21 +0000
+Subject: [PATCH] airoha: atf-airoha: add MIRROR_HASH so the cached tarball is
+ used
+
+---
+ package/boot/arm-trusted-firmware-airoha/Makefile | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/package/boot/arm-trusted-firmware-airoha/Makefile b/package/boot/arm-trusted-firmware-airoha/Makefile
+index 17fa5ef473..ef09681b5f 100644
+--- a/package/boot/arm-trusted-firmware-airoha/Makefile
++++ b/package/boot/arm-trusted-firmware-airoha/Makefile
+@@ -179,6 +179,7 @@ define Download/atf-airoha
+   PROTO:=git
+   FILE:=atf-airoha-$$$$(subst -,.,$$$$(SOURCE_DATE))~$$$$(call version_abbrev,$$$$(SOURCE_VERSION)).tar.zst
+   SUBDIR:=atf-airoha
++  MIRROR_HASH:=ef33736e5fa156000aef3d364b91f9361ebffb7d3ad256364cc927e71a9a45a9
+ endef
+ 
+ define Download/atf-airoha-host
+-- 
+2.53.0
+
