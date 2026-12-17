@@ -3,4 +3,4 @@
 # else from ALPHAWRT_URL. Bump ALPHAWRT_REF to take AlphaWRT fixes.
 ALPHAWRT_URL=https://github.com/idiazraz/gn630v-alphawrt.git
 ALPHAWRT_LOCAL=${ALPHAWRT_LOCAL:-}
-ALPHAWRT_REF=e7d028f18c289def8fcd423e932bc41308717a7e
+ALPHAWRT_REF=897144b64bcd6c69e9da9ee1b3315c6e373d3485
