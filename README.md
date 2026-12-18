@@ -114,6 +114,8 @@ Want AlphaWRT on your router? Use the [official images](https://github.com/idiaz
 ## License
 GPL-2.0, like OpenWrt and AlphaWRT. See [LICENSE](LICENSE). No proprietary firmware is part of this repository.
 
+AlphaWRT is an independent open-source project, not affiliated with or endorsed by Alpha Networks, D-Link or the makers of the routers it supports. OpenWrt is a registered trademark of the Software Freedom Conservancy.
+
 ## Contributing
 
 See AlphaWRT's [CONTRIBUTING.md](https://github.com/idiazraz/gn630v-alphawrt/blob/main/CONTRIBUTING.md). Please follow the [Code of Conduct](https://github.com/idiazraz/gn630v-alphawrt/blob/main/CODE_OF_CONDUCT.md).
