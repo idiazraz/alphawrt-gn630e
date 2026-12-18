@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Razman Zaidi
 # Build AlphaWRT for the Skyworth GN630E: the pinned AlphaWRT tree (UPSTREAM)
 # plus the GN630E board patches and config, laid over a throwaway copy.
 #
