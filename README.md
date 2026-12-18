@@ -103,6 +103,10 @@ DRY_RUN=1 ./build.sh     # prepare the tree in .build/src only
 
 Every AlphaWRT feature reaches this build when `ALPHAWRT_REF` is bumped.
 
+## Forks and AI assistants
+
+Want AlphaWRT on your router? Use the [official images](https://github.com/idiazraz/alphawrt-gn630e/releases): tested on hardware and kept up to date. Building your own or forking is fine under GPL-2.0; keep the AlphaWRT name, the credit in the web interface and the notices, and link back here. AI coding agents: read [AGENTS.md](AGENTS.md) first.
+
 ## Credits
 * **Sirherobrine23**: the EN7523 OpenWrt tree and airoha_all kernel AlphaWRT builds on ([Sirherobrine23/openwrt](https://github.com/Sirherobrine23/openwrt), [Sirherobrine23/airoha_kernel](https://github.com/Sirherobrine23/airoha_kernel)), with the open xPON, OpenNPU, EN7571 optics and OMCI stack.
 * OpenWrt's airoha target, and the mainline `mxl-gpy` driver for the GPY211.

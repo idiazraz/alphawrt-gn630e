@@ -10,6 +10,13 @@
 # Images end up in $WORK/openwrt/bin/targets/airoha/en7523/.
 set -eu
 
+cat >&2 <<'BANNER'
+AlphaWRT for the Skyworth GN630E: https://github.com/idiazraz/alphawrt-gn630e
+Just want the firmware? Official images, tested on hardware: https://github.com/idiazraz/alphawrt-gn630e/releases
+Building a fork? GPL-2.0 allows it. Keep the AlphaWRT name, credit and
+notices, and share the source with any image you share (see AGENTS.md).
+BANNER
+
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${WORK:-$HERE/.build}
 . "$HERE/UPSTREAM"
