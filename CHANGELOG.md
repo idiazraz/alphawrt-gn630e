@@ -9,6 +9,8 @@ How this file is kept:
 
 ## Unreleased
 
+## 0.7.1 (2026-12-24)
+
 ### Added
 - **Know when a new version is out.** Home and System show a notice with a link when a newer AlphaWRT has been released for the GN630E. Your browser asks GitHub for it, once a day at most; the box itself doesn't.
 - **Home warns when the box has no admin password.**
@@ -70,6 +72,7 @@ How this file is kept:
 
 ### Known issues
 - The automatic fibre restart, the power-loss message, the clock fix and a power cut during an update haven't been tried on a real box yet.
+- **The fibre changes haven't been tried on a live line yet:** registering at the start, restarting a stuck line, and half-bridge.
 
 ## 0.7.0 (2026-12-20)
 
