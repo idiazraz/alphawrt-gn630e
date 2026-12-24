@@ -1,4 +1,4 @@
-From 16083b89208486aa5c63532656777e2e24d85de0 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: AlphaWRT <build@alphawrt.invalid>
 Date: Thu, 10 Dec 2026 14:20:11 +0800
 Subject: [PATCH] airoha: en7523: add Skyworth GN630E
@@ -10,19 +10,19 @@ through the stock web upgrade (HDR2 model EN7523,GN630E).
 The GN630V image check now refuses GN630E images: both models start with
 EN7523,GN630.
 ---
- .../airoha/dts/en7523-skyworth_gn630e.dts     | 292 ++++++++++++++++++
+ .../airoha/dts/en7523-skyworth_gn630e.dts     | 293 ++++++++++++++++++
  .../en7523/base-files/etc/board.d/02_network  |   4 +
  .../en7523/base-files/etc/init.d/gn630v-irq   |   5 +-
  .../base-files/lib/preinit/79_alphawrt_ubi    |   5 +-
  .../en7523/base-files/lib/upgrade/platform.sh |  16 +
- .../usr/libexec/platform/packet-steering.sh   |   5 +-
+ .../usr/libexec/platform/packet-steering.sh   |   8 +-
  target/linux/airoha/image/en7523.mk           |  30 ++
- 7 files changed, 354 insertions(+), 3 deletions(-)
+ 7 files changed, 357 insertions(+), 4 deletions(-)
  create mode 100644 target/linux/airoha/dts/en7523-skyworth_gn630e.dts
 
 diff --git a/target/linux/airoha/dts/en7523-skyworth_gn630e.dts b/target/linux/airoha/dts/en7523-skyworth_gn630e.dts
 new file mode 100644
-index 0000000000..6f78e3b63b
+index 0000000000..f59c148d95
 --- /dev/null
 +++ b/target/linux/airoha/dts/en7523-skyworth_gn630e.dts
 @@ -0,0 +1,293 @@
@@ -351,7 +351,7 @@ index a4cbdbb808..64cfb046c6 100755
  	[ -n "$irq" ] && echo 2 > /proc/irq/$irq/smp_affinity
  }
 diff --git a/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi b/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
-index 1aacb8bce3..a2fe4ecb03 100644
+index 91194c18c4..1c982a12fd 100644
 --- a/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
 +++ b/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
 @@ -5,7 +5,10 @@
@@ -367,7 +367,7 @@ index 1aacb8bce3..a2fe4ecb03 100644
  
  	bank=$(alphawrt_bank) || return 0
 diff --git a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
-index a668ee31de..7ebcb54dc4 100644
+index bcfb233b9b..781c39c54c 100644
 --- a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
 @@ -77,6 +77,17 @@ gn630v_check_image() {
@@ -387,8 +387,8 @@ index a668ee31de..7ebcb54dc4 100644
 +		echo "HDR2 model is not EN7523,GN630E"; return 1; }
  }
  
- gn630v_do_upgrade() {
-@@ -108,6 +119,7 @@ platform_do_upgrade() {
+ # the image fills the kernel partition, so there is no room to step over a
+@@ -140,6 +151,7 @@ platform_do_upgrade() {
    local board=$(board_name)
  
    case "$board" in
@@ -396,7 +396,7 @@ index a668ee31de..7ebcb54dc4 100644
    skyworth,gn630v)
      gn630v_do_upgrade "$1"
      ;;
-@@ -140,6 +152,10 @@ platform_check_image() {
+@@ -172,6 +184,10 @@ platform_check_image() {
    [ "$#" -gt 1 ] && return 1
  
    case "$board" in
@@ -408,7 +408,7 @@ index a668ee31de..7ebcb54dc4 100644
      gn630v_check_image "$1"
      return $?
 diff --git a/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh b/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh
-index 2d4469c0a8..f424f85a73 100755
+index 2d4469c0a8..81a5c72cf1 100755
 --- a/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh
 +++ b/target/linux/airoha/en7523/base-files/usr/libexec/platform/packet-steering.sh
 @@ -9,9 +9,13 @@
@@ -465,6 +465,3 @@ index bf0c05bab9..876d8bf86e 100644
 +	append-metadata
 +endef
 +TARGET_DEVICES += skyworth_gn630e
--- 
-2.54.0 (Apple Git-157)
-
